@@ -58,7 +58,7 @@ $('#af').onsubmit=async e=>{e.preventDefault();const em=$('#ae').value.trim().to
 if(!/^\S+@\S+\.\S+$/.test(em))return er.textContent='Enter a valid email.';if(pw.length<8)return er.textContent='Password must be at least 8 characters.';
 let n,college;if(mode=='up'){n=$('#an').value.trim();college=$('#ac').value.trim();if(n.length<2)return er.textContent='Enter your name.';if(!college)return er.textContent='Enter your college name.'}
 b.disabled=true;er.textContent='';
-const r=mode=='up'?await sb.auth.signUp({email:em,password:pw,options:{data:{name:n,college}}}):await sb.auth.signInWithPassword({email:em,password:pw});
+const r=mode=='up'?await sb.auth.signUp({email:em,password:pw,options:{data:{name:n,college},emailRedirectTo:window.location.origin}}):await sb.auth.signInWithPassword({email:em,password:pw});
 b.disabled=false;if(r.error)return er.textContent=r.error.message;
 if(!r.data.session)return er.textContent='Check your email to confirm your account, then log in.';
 m.remove();boot()}}
