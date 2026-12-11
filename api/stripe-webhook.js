@@ -25,7 +25,7 @@ async function syncSubscription(sub, userId){
     canceled_at:sub.canceled_at?new Date(sub.canceled_at*1000).toISOString():null,
     updated_at:new Date().toISOString()
   };
-  await rest('stripe_subscriptions?on_conflict=stripe_subscription_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify(patch)});
+  await rest('stripe_subscriptions?on_conflict=stripe_subscription_id',{method:'POST',headers:{...sbh,Prefer:'resolution=merge-duplicates'},body:JSON.stringify(patch)});
   const active=['active','trialing'].includes(sub.status);
   await rest('profiles?id=eq.'+encodeURIComponent(userId),{method:'PATCH',body:JSON.stringify({plan:active?'premium':'free',stripe_customer_id:sub.customer})});
 }
