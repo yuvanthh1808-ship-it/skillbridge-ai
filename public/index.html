@@ -65,11 +65,11 @@ if(!r.data.session)return er.textContent='Check your email to confirm your accou
 m.remove();track(mode==='up'?'signup':'login');boot()}}
 function demo(){auth('up')}
 
-function shell(){const adm=ME.role=='admin';VIEW=adm?'analytics':'dash';const nav=adm?[['analytics','📈 Analytics'],['admin','🏫 Cohort'],['post','📌 Internships']]:[['dash','📊 Dashboard'],['resume','📄 Resume'],['jobs','🎯 Internships'],['gap','🧩 Skill Gap'],['road','🗺️ Roadmap'],['plan','💳 Plan']];
+function shell(){const adm=ME.role=='admin';VIEW=adm?'analytics':'dash';const nav=adm?[['control','🛠 Control Center'],['analytics','📈 Analytics'],['admin','🏫 Cohort'],['post','📌 Internships']]:[['dash','📊 Dashboard'],['resume','📄 Resume'],['jobs','🎯 Internships'],['gap','🧩 Skill Gap'],['road','🗺️ Roadmap'],['plan','💳 Plan']];
 $('#root').innerHTML=`<div id=app><aside class=side><div class=logo style="margin:6px 8px 14px">Skill<b>Bridge</b></div>${nav.map(n=>`<a data-v=${n[0]}>${n[1]}</a>`).join('')}<div class=sp style="flex:1"></div><a id=th>◐ Theme</a><a id=lo>⎋ Log out</a></aside><main id=main></main></div>`;
 document.querySelectorAll('.side a[data-v]').forEach(a=>a.onclick=()=>{VIEW=a.dataset.v;render()});$('#th').onclick=theme;$('#lo').onclick=async()=>{await sb.auth.signOut();ME=null;ST={};landing()};render()}
 async function track(event_name){try{const{data:{session}}=await sb.auth.getSession();if(session)fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({event_name})}).catch(()=>{})}catch(e){}}
-function render(){document.querySelectorAll('.side a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v==VIEW));const m=$('#main');m.innerHTML='';const events={dash:'feature_dash',resume:'feature_resume',jobs:'feature_jobs',gap:'feature_gap',road:'feature_road',plan:'feature_plan'};if(events[VIEW])track(events[VIEW]);({dash,resume,jobs,gap,road,admin,analytics:adminAnalytics,plan:billing,post:postJobs})[VIEW](m)}
+function render(){document.querySelectorAll('.side a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v==VIEW));const m=$('#main');m.innerHTML='';const events={dash:'feature_dash',resume:'feature_resume',jobs:'feature_jobs',gap:'feature_gap',road:'feature_road',plan:'feature_plan'};if(events[VIEW])track(events[VIEW]);({dash,resume,jobs,gap,road,admin,analytics:adminAnalytics,control:adminControl,plan:billing,post:postJobs})[VIEW](m)}
 const readiness=u=>{const need=ROLES[u.role]||[];const have=need.filter(s=>u.skills.includes(s)).length/need.length*100;const w=Object.keys(u.prog).length;return Math.round((u.score||0)*.35+have*.45+Math.min(w*5,20))};
 const ringSVG=(v,c)=>`<svg class=ring viewBox="0 0 36 36"><circle cx=18 cy=18 r=15.9 fill=none stroke="var(--bd)" stroke-width=3 /><circle cx=18 cy=18 r=15.9 fill=none stroke="${c||'var(--pri)'}" stroke-width=3 stroke-dasharray="${v} 100" transform="rotate(-90 18 18)" stroke-linecap=round /><text x=18 y=20.5 text-anchor=middle font-size=8 font-weight=800 fill="var(--tx)">${v}</text></svg>`;
 
@@ -139,6 +139,44 @@ function bindCollegeLead(){
   form.onsubmit=async e=>{e.preventDefault();const ok=await submitLead({lead_type:'college',contact_name:$('#clName').value.trim(),email:$('#clEmail').value.trim(),organization:$('#clOrg').value.trim(),student_count:$('#clCount').value,message:$('#clMsg').value.trim(),website:$('#clWebsite').value},$('#clSubmit'),$('#clErr'));if(ok){form.reset();toast('College enquiry received. Thank you!')}};
 }
 
+
+
+async function adminControl(m){
+  const load=async()=>{
+    m.innerHTML='<span class=spin></span> Loading Admin Control Center…';
+    try{
+      const{data:{session}}=await sb.auth.getSession();
+      if(!session)throw new Error('Please sign in again.');
+      const r=await fetch('/api/admin-control',{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});
+      const d=await r.json();
+      if(!r.ok)throw new Error(d.error||'Could not load admin data');
+      const healthLabel=s=>s==='healthy'?'Healthy':s==='degraded'?'Needs attention':'Not connected';
+      const healthChip=s=>'<span class="chip '+(s==='healthy'?'good':s==='degraded'?'bad':'')+'">'+healthLabel(s)+'</span>';
+      const users=d.users||[];
+      m.innerHTML=`<div class=top><div><h2>Admin Control Center</h2><p class=mut>Owner-only overview · Read-only account controls</p></div><button class="btn g s" id=acr>Refresh</button></div>
+      <div class="grid g3">
+        <div class=card><span class=mut>Total users</span><div class=stat>${d.totals.users}</div></div>
+        <div class=card><span class=mut>Free plans</span><div class=stat>${d.totals.free}</div></div>
+        <div class=card><span class=mut>Premium plans</span><div class=stat>${d.totals.premium}</div></div>
+        <div class=card><span class=mut>College plans</span><div class=stat>${d.totals.college}</div></div>
+        <div class=card><span class=mut>AI usage this month</span><div class=stat>${d.usageThisMonth}</div><small class=mut>Usage units recorded in ai_usage</small></div>
+        <div class=card><span class=mut>Verified revenue</span><div class=stat>${d.revenue.amount===null?'—':'₹'+d.revenue.amount}</div><small class=mut>Billing provider not connected</small></div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class=card><h3>Platform health</h3><p>Authentication ${healthChip(d.health.authentication)}</p><p>Database ${healthChip(d.health.database)}</p><p>Analytics ${healthChip(d.health.analytics)}</p><p>Billing ${healthChip(d.health.billing)}</p></div>
+        <div class=card><h3>Subscription overview</h3><p class=mut>Plan labels currently saved on student profiles. These are not proof of a paid subscription.</p><p>Free: <b>${d.totals.free}</b></p><p>Premium: <b>${d.totals.premium}</b></p><p>College: <b>${d.totals.college}</b></p><p class=mut>${esc(d.billingNote||'')}</p></div>
+      </div>
+      <div class=card style="margin-top:16px"><div class=top><h3>User directory · ${users.length} shown</h3><button class="btn g s" id=acu>Export CSV</button></div><input id=acq placeholder="Search name, email, college or plan"><div class=ov style="margin-top:10px"><table><thead><tr><th>Name</th><th>Email</th><th>College</th><th>Role</th><th>Plan</th><th>Joined</th></tr></thead><tbody id=act></tbody></table></div><p class=mut style="font-size:12px">Showing up to 200 latest accounts. No account deletion or plan changes are enabled here.</p></div>
+      <p class=mut style="margin-top:12px;font-size:12px">${esc(d.revenue.note||'')} Updated: ${new Date(d.generatedAt).toLocaleString()}</p>`;
+      const draw=q=>{$('#act').innerHTML=users.filter(u=>(u.name+' '+u.email+' '+u.college+' '+u.plan).toLowerCase().includes(q)).map(u=>'<tr><td>'+esc(u.name)+'</td><td>'+esc(u.email)+'</td><td>'+esc(u.college)+'</td><td>'+esc(u.role)+'</td><td>'+esc(u.plan)+'</td><td>'+esc(u.createdAt?new Date(u.createdAt).toLocaleDateString():'—')+'</td></tr>').join('')||'<tr><td colspan=6 class=mut>No matching accounts.</td></tr>'};
+      draw('');
+      $('#acq').oninput=e=>draw(e.target.value.toLowerCase());
+      $('#acu').onclick=()=>{const cols=['Name','Email','College','Role','Plan','Joined'];const vals=users.map(u=>[u.name,u.email,u.college,u.role,u.plan,u.createdAt]);const csv=[cols,...vals].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='skillbridge-users.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+      $('#acr').onclick=load;
+    }catch(e){m.innerHTML='<div class=card><h2>Admin Control Center unavailable</h2><p class=err>'+esc(e.message)+'</p><button class=btn id=acr>Retry</button></div>';$('#acr').onclick=load}
+  };
+  await load();
+}
 
 async function adminAnalytics(m){
   m.innerHTML='<span class=spin></span> Loading private analytics…';
