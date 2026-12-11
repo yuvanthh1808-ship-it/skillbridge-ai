@@ -1,28 +1,54 @@
 # SkillBridge AI
 
-Static frontend (`public/`) + Vercel serverless functions (`api/`) + Supabase (auth + Postgres).
+Student career platform built with a static frontend in `public/`, Vercel serverless functions in `api/`, and Supabase for authentication and data.
 
 ## Deploy
-1. Create a Supabase project. In SQL Editor, run `supabase/schema.sql`.
-1b. Then run `supabase/schema_2.sql` (billing, usage limits, internships + sample listings).
-2. In Supabase Auth settings, choose whether email confirmation is required.
-3. Push this folder to GitHub, import it in Vercel.
-4. Add env vars from `.env.example` in Vercel (Settings → Environment Variables), then deploy.
-5. Sign up, then make a college admin (SQL Editor):
-   `update profiles set role='admin' where email='admin@college.edu';`
-   Admins see students whose college name matches theirs (case-insensitive).
 
-## Security notes
-- The LLM key never reaches the browser; `/api/ai` requires a valid Supabase session and only accepts fixed request types.
-- RLS: students read/write only their own row; role, plan and college can't be edited from the client.
-- Add rate limiting (e.g. Upstash) and plan enforcement before charging customers.
+1. Create a Supabase project.
+2. Run `supabase/schema.sql`, then `supabase/schema_2.sql`, then `supabase/schema_3.sql` in the Supabase SQL Editor.
+3. In Supabase Auth settings, choose whether email confirmation is required. Set the Site URL and redirect URLs to your Vercel domain.
+4. Import this GitHub repository into Vercel. The included `vercel.json` serves `public/` and deploys functions from `api/`.
+5. In Vercel → Project → Settings → Environment Variables, add:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_KEY` (server only; never expose it in frontend code)
+   - `ANTHROPIC_API_KEY` (needed for AI-generated analysis and roadmaps)
+   - `CLAUDE_MODEL` (optional; defaults to `claude-sonnet-5-5`)
+6. Redeploy after changing environment variables.
+7. Test signup/login, resume analysis, roadmap generation, internship browsing, and both enquiry forms.
 
-## Payments (Stripe)
-1. Create a Product with a monthly recurring Price; set `STRIPE_PRICE_ID`, `STRIPE_SECRET_KEY`.
-2. Add a webhook endpoint `https://YOUR-DOMAIN/api/stripe-webhook` for `checkout.session.completed` and `customer.subscription.deleted`; set `STRIPE_WEBHOOK_SECRET`.
-3. Enable the Customer Portal in Stripe so users can cancel from the Plan page.
-4. College plan is invoiced manually: `update profiles set plan='college' where college ilike 'Your College';`
+## Features
 
-## Limits
-Free: 3 AI resume analyses and 1 roadmap per month, top 5 internship matches. Paid plans: fair-use caps (see `LIMITS` in `api/ai.js`). Counts are enforced atomically in Postgres.
-Admins post internships from the Internships tab; students of that college see them.
+- Supabase email/password authentication and per-user profiles.
+- Resume PDF text extraction and ATS-style feedback. AI feedback requires a valid Anthropic API key; a local rule-based score remains available as a fallback.
+- Role-based skill gap analysis and weekly roadmap generation, with a fallback roadmap if the AI provider is unavailable.
+- Internship listings and application-status tracking.
+- Student plan and monthly AI usage view.
+- College enquiry and Premium waitlist forms. These collect leads; they do not take payments.
+- College admin cohort view and internship posting. An admin role must be assigned by a trusted project owner in Supabase.
+
+## College admin setup
+
+After the user has signed up, a trusted project owner can promote the appropriate account in the Supabase SQL Editor:
+
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'admin@college.edu';
+```
+
+The admin cohort view is limited by the RLS policy to students from that admin's college.
+
+## Plans and payments
+
+The current release displays Free, Premium (₹60/month or ₹399/year), and College enquiry plans. Premium is a waitlist only; no payment is taken and no subscription is activated from the waitlist.
+
+Do not advertise paid subscriptions until a supported merchant account, checkout session, webhook signature verification, subscription lifecycle handling, cancellation, and server-side feature gating have all been configured and tested. Payment-provider account ownership and eligibility requirements must be followed.
+
+## Security
+
+- The Anthropic key and Supabase service-role key are server-side environment variables only.
+- The frontend uses only the Supabase anon key.
+- Row-level security protects profiles, usage, internships, and enquiry leads.
+- The server-side AI endpoint authenticates the Supabase session and applies monthly usage limits.
+- Add production rate limiting and monitoring before public launch.
