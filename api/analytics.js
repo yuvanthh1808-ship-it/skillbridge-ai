@@ -1,12 +1,20 @@
 import { SB, sbh, getUser } from './_lib.js';
 
 async function rows(path) {
-  const r = await fetch(`${SB}/rest/v1/${path}`, {
-    headers: { ...sbh, Range: '0-9999', 'Range-Unit': 'items' },
-    cache: 'no-store'
-  });
-  if (!r.ok) throw new Error('Analytics data unavailable');
-  return r.json();
+  const out = [];
+  const pageSize = 1000;
+  for (let start = 0; start < 100000; start += pageSize) {
+    const end = start + pageSize - 1;
+    const r = await fetch(`${SB}/rest/v1/${path}`, {
+      headers: { ...sbh, Range: `${start}-${end}`, 'Range-Unit': 'items' },
+      cache: 'no-store'
+    });
+    if (!r.ok) throw new Error('Analytics data unavailable');
+    const page = await r.json();
+    out.push(...page);
+    if (page.length < pageSize) return out;
+  }
+  throw new Error('Analytics dataset exceeded the safe retrieval limit');
 }
 
 export default async function handler(req, res) {
@@ -26,7 +34,7 @@ export default async function handler(req, res) {
 
     const [profiles, events, leads] = await Promise.all([
       rows('profiles?select=id,created_at,role,plan'),
-      rows('analytics_events?select=user_id,event_name,created_at&order=created_at.desc'),
+      rows(`analytics_events?select=user_id,event_name,created_at&created_at=gte.${encodeURIComponent(new Date(Date.now() - 30 * 86400000).toISOString())}&order=created_at.desc`),
       rows('leads?select=lead_type,created_at')
     ]);
 
@@ -68,7 +76,7 @@ export default async function handler(req, res) {
       featureUsage,
       registrationsByDay: byDay,
       trackedEvents: events.length,
-      dataNote: 'Analytics include events recorded after tracking was enabled. Older activity is not reconstructed.'
+      dataNote: 'Activity metrics cover the last 30 days. Older activity is not reconstructed.'
     });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'Could not load analytics' });
