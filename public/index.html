@@ -150,12 +150,12 @@ async function adminAnalytics(m){
     const max=Math.max(1,...d.featureUsage.map(x=>x.events30d));
     m.innerHTML=`<div class=top><div><h2>Private Analytics</h2><p class=mut>Owner-only · Aggregate usage · No student contact details</p></div><button class="btn g s" id=ar>Refresh</button></div>
     <div class="grid g3">
-      <div class=card><span class=mut>Total registrations</span><div class=stat>${d.registrations}</div><small class=mut>+${d.registrations7d} in 7 days</small></div>
+      <div class=card><span class=mut>Total registrations</span><div class=stat>${d.registrations}</div><small class=mut>+${d.registrations7d} in 7 days · +${d.registrations30d} in 30 days</small></div>
       <div class=card><span class=mut>Active users · 7 days</span><div class=stat>${d.activeUsers7d}</div><small class=mut>${d.activeUsers30d} in 30 days</small></div>
       <div class=card><span class=mut>Student accounts</span><div class=stat>${d.studentUsers}</div><small class=mut>Premium: ${d.premiumUsers} · College: ${d.collegeUsers}</small></div>
       <div class=card><span class=mut>Premium waitlist</span><div class=stat>${d.premiumWaitlist}</div></div>
       <div class=card><span class=mut>College enquiries</span><div class=stat>${d.collegeEnquiries}</div></div>
-      <div class=card><span class=mut>Tracked events</span><div class=stat>${d.trackedEvents}</div><small class=mut>Since analytics was enabled</small></div>
+      <div class=card><span class=mut>Tracked events</span><div class=stat>${d.trackedEvents}</div><small class=mut>Last 30 days</small></div>
     </div>
     <div class="grid g2" style="margin-top:16px">
       <div class=card><h3>Feature usage · 30 days</h3>${d.featureUsage.map(x=>`<div style="margin:14px 0"><div style="display:flex;justify-content:space-between"><b>${x.feature}</b><span class=mut>${x.events30d}</span></div><div class=bar><i style="width:${Math.round(x.events30d/max*100)}%"></i></div></div>`).join('')}</div>
